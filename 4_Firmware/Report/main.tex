@@ -1,0 +1,1885 @@
+\documentclass[12pt]{article}
+
+% \usepackage{minted}
+
+
+\usepackage{xcolor}    % for the colored bars
+\usepackage{listings}
+\usepackage{pgfgantt}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{hyperref}
+\hypersetup{
+	colorlinks=true,
+	linkcolor=blue,
+	filecolor=magenta,      
+	urlcolor=cyan,
+}
+
+\captionsetup[lstlisting]{labelformat=empty}
+\captionsetup[figure]{labelformat=empty}
+\setlength{\parindent}{1cm}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=4,
+	language=C++,
+	frame=shadowbox,            % Tạo khung có đổ bóng (hoặc dùng 'single' cho khung đơn)
+	rulesepcolor=\color{gray}, % Màu của phần đổ bóng
+	frameround=ffff,           % Bo tròn 4 góc của khung (t = true)
+	framextopmargin=0.5cm,       % Khoảng cách từ code tới khung trên
+	framexbottommargin=0.5cm,    % Khoảng cách từ code tới khung dưới
+	framexleftmargin=0.1cm,      % Khoảng cách từ code tới khung trái
+}
+
+\lstset{style=mystyle}
+
+\input{.header}
+
+\begin{document}
+
+\input{.cover}
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+% ===========================================================
+\section{Overview}
+
+\subsection{Introduction}
+
+\hspace{0.5cm} In modern embedded system design, the challenge is no longer just making hardware work, but managing multiple complex tasks simultaneously while maintaining a responsive user interface. \textbf{The Smart Dashboard project} is a multi-functional desktop assistant designed to blend aesthetics with high-performance engineering. It serves as a centralized hub for environment monitoring, digital media playback, and wireless system configuration.
+
+\vspace{0.2cm}
+
+\hspace{0.5cm} Unlike traditional simple micro-controller projects that rely on a "Super Loop" architecture—where tasks are executed one by one in a rigid sequence—the Smart Dashboard is built upon \textbf{FreeRTOS} (Real-Time Operating System). This choice is critical because the system must handle jitter-sensitive tasks, such as I2S audio streaming, alongside heavy computational tasks like JPG image decoding and asynchronous WiFi web-serving. By adopting an \textbf{Event-Driven philosophy}, the system remains in a low-power "wait" state until an event (such as a rotary encoder turn or a sensor update) is triggered. This approach ensures that high-priority tasks, like audio playback, are never interrupted by lower-priority background tasks, providing a seamless and professional user experience.
+
+\subsection{Objectives}
+
+\hspace{0.5cm} The primary objective of this project is to develop a robust, real-time embedded system that demonstrates the practical application of Operating System theories. The goals are divided into technical implementation and educational development.
+
+\vspace{0.3cm}
+
+\hspace{0.5cm} \textbf{Technical Objectives:}
+\begin{itemize}
+	\item \textbf{Multitasking and Task Scheduling}: To implement a multi-tasking environment where time-critical tasks (Audio) and computation-heavy tasks (JPG decoding) coexist without interference by utilizing FreeRTOS priority-based scheduling.
+
+	\item \textbf{Optimized Core Utilization}: To leverage the dual-core architecture of the ESP32-S3 by pinning specific tasks to specific cores (Core Affinity), ensuring that system-intensive operations like WiFi and I2S audio do not bottleneck the user interface.
+
+	\item \textbf{Inter-Task Communication (ITC)}: To build a reliable event pipeline using Queues and QueueSets, allowing asynchronous inputs from the Rotary Encoder to trigger synchronous UI updates in the System Controller.
+
+	\item \textbf{Shared Resource Synchronization}: To eliminate Race Conditions and data corruption when multiple tasks access the SD Card or I2C bus by implementing Mutexes and Semaphores.
+
+	\item \textbf{Memory Efficiency}: To implement an advanced Slot-based Memory Pool in PSRAM, allowing the system to handle high-resolution image assets while preventing heap fragmentation during long-term operation.
+\end{itemize}
+
+\vspace{0.3cm}
+
+\hspace{0.5cm} \textbf{Educational Objectives:}
+\begin{itemize}
+	\item \textbf{Real-Time Operating System (RTOS) Mastery}: To transition from basic "Bare-Metal" programming to RTOS-based development, gaining a deep understanding of concepts like context switching, task states, and priority inversion.
+
+	\item \textbf{Embedded System Architecture}: To learn how to design a Layered Software Architecture (HAL, Middleware, Application) that is modular, scalable, and easy to debug—a crucial skill for professional firmware engineering.
+
+	\item \textbf{Hardware-Software Co-Design}: To gain hands-on experience in configuring low-level communication protocols such as I2C for sensors, SPI for high-speed displays, and I2S for digital audio, and understanding how they interact with an OS.
+\end{itemize}
+
+\subsection{Project scope}
+
+\hspace{0.5cm} The scope of this project involves the full-stack development of the Smart Dashboard, from low-level hardware drivers to a high-level graphical user interface.
+
+\vspace{0.3cm}
+
+\hspace{0.5cm} \textbf{Hardware Components:}
+\begin{itemize}
+	\item \textbf{ESP32-S3 N16R8}: A high-performance, AI-capable SoC module featuring a dual-core 240MHz Xtensa LX7 processor, 16MB SPI Flash, and 8MB SPI PSRAM. It supports 2.4 GHz Wi-Fi (802.11 b/g/n) and Bluetooth 5.0 (LE), which is essential for buffering high-resolution graphics.
+	
+	\item \textbf{3.2-inch SPI TFT LCD}: Used to render the primary UI, system logs, and the digital photo album.
+	
+	\item \textbf{MAX98357A I2S Amplifier and 3W Speaker}: Providing high-quality digital-to-analog audio conversion without the noise associated with traditional PWM.
+	
+	\item \textbf{AHT20 Temp and Humid Sensor}: An I2C-based sensor for high-precision temperature and humidity readings.
+	
+	\item \textbf{Rotary Encoder with Push-button}: The primary physical interface for menu navigation and volume control.
+	
+	\item \textbf{Micro SD Card (SD\_MMC)}: Used to store the music playlist, image assets, and system configuration files.
+\end{itemize}
+
+\vspace{0.3cm}
+
+\hspace{0.5cm} \textbf{Software Framework:}
+\begin{itemize}
+	\item Developed using \textbf{C++} on the \textbf{PlatformIO} with the \textbf{Arduino Framework}.
+	
+	\item A \textbf{Layered Software Architecture} is implemented to separate raw hardware drivers from the core system logic (SysCtrl) and the UI screens.
+	
+	\item Includes both \textbf{Station (STA)} and \textbf{Access Point (AP)} modes with an \textbf{Asynchronous Web Interface} for remote file management and system settings.
+\end{itemize}
+
+\section{System Structure and Functionalities}
+
+\subsection{System Structure}
+
+\hspace{0.5cm} The Smart Dashboard architecture is built on a \textbf{Layered Software Model} combined with a \textbf{Real-Time Operating System (RTOS)} approach. This design ensures that high-priority multimedia tasks do not conflict with background system services.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1\textwidth]{image/System_Architecture_Layer_Diagram.drawio.png}
+	\caption{System Layered Architecture and Core Affinity}
+\end{figure}
+
+\hspace{0.5cm} \textbf{FreeRTOS Implementation}: The system leverages the dual-core architecture of the ESP32-S3 by implementing Core Affinity. Tasks are strategically pinned to specific cores to balance the workload
+\begin{itemize}
+    \item \textbf{Core 0 (System \& Multimedia)}: Handles the MAX98357Task \textbf{(Priority 4)} and the WiFi/Webserver stack. This prevents the music stream from stuttering when the application logic on the other core becomes intensive.
+    
+    \item \textbf{Core 1 (Application \& UI)}: Runs the SysCtrlTask \textbf{(Priority 3)}, RotaryTask \textbf{(Priority 2)}, and AHT20Task \textbf{(Priority 1)}.
+\end{itemize}
+
+\newpage
+
+\begin{lstlisting}[language=C++, caption=Task Creation and Core Affinity]
+	// From SysCtrl.cpp
+	// Pinning the controller task to Core 1 with Priority 3
+	xTaskCreatePinnedToCore(
+		taskWrapper, 
+		"SysCtrlTask", 
+		8192, 
+		this, 
+		3, 
+		&_taskHandle, 
+		1
+	);
+	
+	// Inside Drivers (e.g., Audio on Core 0, Sensor on Core 1)
+	xTaskCreatePinnedToCore(taskWrapper, "MAX98357Task", 8192, this, 4, &_taskHandle, 0);
+	xTaskCreatePinnedToCore(taskWrapper, "AHT20Task", 4096, this, 1, &_taskHandle, 1);
+	xTaskCreatePinnedToCore(taskWrapper, "RotaryTask", 4096, this, 2, &_taskHandle, 1);
+\end{lstlisting}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1\textwidth]{image/System_Architecture_Task_Distribution_Diagram.drawio.png}
+	\caption{FreeRTOS Task Distribution and Priority Mapping on ESP32-S3 Cores.}
+\end{figure}
+
+\hspace{0.5cm} \textbf{Event-Driven Architecture and QueueSet}: Instead of polling every peripheral in a single loop, the system is strictly \textbf{Event-Driven}. This is achieved using a \textbf{xQueueCreateSet}, which monitors multiple event sources simultaneously
+
+\begin{itemize}
+	\item \textbf{inputQueue}: Handles input events like Rotary events (Click, CW, CCW, etc).
+	
+	\item \textbf{eventQueue}: The SysCtrlTask stays in a Blocked State (consuming 0\% CPU) until an event arrives in the set, ensuring maximum efficiency and fast response times.
+\end{itemize}
+
+\begin{lstlisting}[language=C++, caption=The QueueSet]
+	// QueueSet init
+	_inputQueue = xQueueCreate(10, sizeof(int)); 
+	_eventQueue  = xQueueCreate(10, sizeof(int));
+	_queueSet = xQueueCreateSet(20);
+	xQueueAddToSet(_inputQueue, _queueSet);
+	xQueueAddToSet(_eventQueue, _queueSet);
+	
+	// SysCtrl uses xQueueSelectFromSet to wait for ANY activity
+	activeQueue = xQueueSelectFromSet(_queueSet, pdMS_TO_TICKS(SYSTEM_FRAME_TIME));
+	
+	if (activeQueue == _inputQueue) {
+		xQueueReceive(_inputQueue, &evtInt, 0);
+		handleInput((SystemEventID)evtInt); // Respond to user
+	} else if (activeQueue == _eventQueue) {
+		xQueueReceive(_eventQueue, &evtInt, 0);
+		// Handle Screen Swaps or System Updates
+	}
+\end{lstlisting}
+
+\hspace{0.5cm} \textbf{Finite State Machine (FSM) Management}: The system's operational logic is managed through a Finite State Machine. Each screen (\textbf{SCR\_BOOT}, \textbf{SCR\_HOME}, \textbf{SCR\_SETTINGS}, and \textbf{SCR\_WEBSERVER}) acts as an independent state
+
+\begin{itemize}
+	\item \textbf{Scalability}: New features or "Apps" can be added as new states without affecting the existing code.
+	
+	\item \textbf{Flow Control}: Transitions are triggered by specific events, such as a "Long Press" to enter the Settings menu or an "Animation Finished" signal to move from Boot to Home.
+\end{itemize}
+
+\hspace{0.5cm} \textbf{File and Layer Organization}: The project code is modularized into distinct layers to improve maintainability
+
+\begin{itemize}
+	\item \textbf{Drivers (HAL)}: Low-level classes (e.g., AHT20\_Driver, TFT\_Driver) that wrap complex libraries and provide thread-safe APIs using Mutexes.
+	
+	\item \textbf{Middleware}: Components like AppConfig and AppWiFi that handle system-level logic like JSON configuration and network modes.
+
+	\item \textbf{Application}: The SysCtrl and Screens classes which define the final behavior and user experience.
+\end{itemize}
+
+\newpage
+
+\subsection{AHT20 Driver}
+
+\hspace{0.5cm} The \textbf{AHT20 Driver} is responsible for environment monitoring, providing high-precision temperature and humidity data to the system. It is designed as an independent background service to ensure data is updated without interfering with the responsiveness of the UI or audio playback.
+
+\begin{itemize}
+	\item \textbf{Hardware Interaction}: The driver initializes and communicates with the AHT20 sensor via the \textbf{I2C protocol}.
+	
+	\item \textbf{The Wrapper Approach}: While it utilizes the \textbf{Adafruit\_AHTX0 library}, the driver wraps this functionality into a dedicated FreeRTOS task. This abstraction allows the application layer (SysCtrl) to request data through a clean API without managing I2C bus timings.
+	
+	\item \textbf{Task Configuration}: To minimize CPU overhead, the \textbf{AHT20Task} is pinned to Core 1 with Priority 1 (the lowest priority). It uses vTaskDelay to enter a blocked state for 2 seconds between each reading, ensuring it only consumes resources when necessary.
+	
+	\item \textbf{Thread-Safety (Mutex Protection)}: Because the AHT20Task writes to the data cache while the \textbf{SysCtrlTask} reads from it to update the display, a Mutex (\_dataMutex) is implemented. This prevents Race Conditions, ensuring the values retrieved are always consistent and complete.
+
+	\begin{lstlisting}[language=C++, caption=AHT20 Driver Mutex-Protected Data Retrieval]
+	// AHT20_Driver.cpp: Background task for sensor updates
+	void AHT20_Driver::run() {
+		while (true) {
+			sensors_event_t humidity, temp;
+			_aht->getEvent(&humidity, &temp); // Fetch raw hardware data
+			
+			// Take Mutex to safely update the shared cache
+			if (xSemaphoreTake(_dataMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+				_cachedTemp = temp.temperature;
+				_cachedHumi = humidity.relative_humidity;
+				xSemaphoreGive(_dataMutex); // Release lock for other tasks
+			}
+			vTaskDelay(pdMS_TO_TICKS(2000)); // Sleep for 2 seconds
+		}
+	}
+	\end{lstlisting}
+
+	\newpage
+
+	\item \textbf{SysCtrl Integration}: 
+	
+	\begin{itemize}
+		\item During the system loop, SysCtrl calls \textbf{drv\_sensor.getData()} to fetch the latest environmental values.
+		
+		\item These values are then passed to SCR\_Home (the Home Screen state), where they are rendered into the \textbf{"Temp/Humid" widgets}.
+		
+		\begin{lstlisting}[language=C++, caption=AHT20 Driver Sysctrl Integration]
+	void SysCtrl::updateDisplay() {
+
+		//...
+		
+		else if (_currentScreen == SCR_HOME) {
+			SensorData d = _sensor->getData();
+			SCR_Home.setSensor(d.temperature, d.humidity);
+			
+			///...
+			
+			SCR_Home.draw(&_tft->_tft);
+		}
+		
+		//...
+		
+	}
+		\end{lstlisting}
+	\end{itemize}
+	
+\end{itemize}
+
+\subsection{Rotary Encoder Driver}
+
+\hspace{0.5cm} The \textbf{Rotary Encoder Driver} serves as the primary physical interface, bridging manual hardware interaction with the digital system logic.
+
+\begin{itemize}
+	\item \textbf{Hardware Integration: ESP32Encoder \& OneButton}: The driver leverages dedicated hardware and software strategies for robust input:
+	
+	\begin{itemize}
+		\item \textbf{ESP32Encoder}: Uses the \textbf{ESP32's Hardware Pulse Counter (PCNT)} peripheral, ensuring pulses are counted even when the CPU is busy with heavy tasks like WiFi or Graphics.
+		
+		\item \textbf{OneButton}: Handling debouncing and timing logic for complex clicks.
+	\end{itemize}
+	
+	\item \textbf{Wrapper Approach \& Thread-Safe Design}: The driver acts as a \textbf{Middleware Layer}, shielding the application logic from the low-level complexities of pulse counting and debouncing. By wrapping the third-party libraries into a FreeRTOS task, it provides a consistent, thread-safe interface where input data is passed to the system via a Queue rather than global variables.
+
+	\newpage
+
+	\begin{lstlisting}[language=C++, caption=Rotary Encoder Driver thread-safe Queue]
+	// Trigger Function in RotaryEncoder_Driver.cpp
+	void RotaryEncoder_Driver::trigger(RotaryRawEvent rawEvt, const char* debugLabel) {
+		
+		int mappedID = -1;
+		if (rawEvt >= 0 && rawEvt < 8) {
+			mappedID = _eventMapping[rawEvt];
+		}
+		//...
+		if (_outputQueue != NULL && mappedID != -1) {
+			xQueueSend(_outputQueue, &mappedID, 0); 
+		}
+	}
+	
+	
+	// SysCtrl implementation
+	void SysCtrl::handleInput(SystemEventID evt) {
+		switch (_currentScreen) {
+			case SCR_BOOT: break;
+			case SCR_HOME: logicHome(evt); break;
+			case SCR_SETTINGS: logicSettings(evt); break;
+			case SCR_WEBSERVER: logicWebserver(evt); break;
+			default: break;
+		}
+	}
+	
+	void SysCtrl::logicHome(SystemEventID evt) {
+		//...
+		switch(evt) {
+			case INPUT_ENC_CW:
+			//...
+			
+			case INPUT_ENC_CCW:
+			//...
+			
+			case INPUT_ENC_CLICK:
+			//...
+			
+			case INPUT_ENC_LONG_PRESS:
+			//...
+		}
+	}
+	\end{lstlisting}
+	
+	\newpage
+	
+	\item \textbf{Configuration \& Dynamic Event Mapping}: The driver provides extensive flexibility to adapt to different hardware wiring (active-low/high) and user preferences. A key feature is \textbf{Dynamic Event Mapping}, which allows the system to map raw hardware triggers to specific "System IDs".
+	
+	\begin{lstlisting}[language=C++, caption=Configuration \& Mapping]
+	// From RotaryEncoder_Driver.h & .cpp
+	// Rotary Raw Event
+	enum RotaryRawEvent {
+		ENC_IDLE = 0,
+		ENC_CW,
+		ENC_CCW,
+		ENC_CLICK,
+		ENC_DOUBLE_CLICK,
+		ENC_LONG_PRESS
+	};
+	
+	// Mapping a hardware trigger (ENC_CW) to a software-defined System ID
+	void RotaryEncoder_Driver::mapEvent(RotaryRawEvent rawEvt, int systemEventID) {
+		if (rawEvt >= 0 && rawEvt < 8) {
+			_eventMapping[rawEvt] = systemEventID;
+		}
+	}
+	
+	// SysCtrl implementation
+	/...
+	_rotary->setEventQueue(_inputQueue);
+	_rotary->mapEvent(ENC_CW,        INPUT_ENC_CW);
+	_rotary->mapEvent(ENC_CCW,       INPUT_ENC_CCW);
+	_rotary->mapEvent(ENC_CLICK,     INPUT_ENC_CLICK);
+	_rotary->mapEvent(ENC_DOUBLE_CLICK, INPUT_ENC_DOUBLE_CLICK);
+	_rotary->mapEvent(ENC_LONG_PRESS, INPUT_ENC_LONG_PRESS);
+	/...
+	\end{lstlisting}
+	
+	\item \textbf{Customizable Sensitivity (\_stepsPerEvent)}: To handle encoders with different detent resolutions or to create "slower" menu navigation, the driver implements a Step Accumulator. It only triggers a system event once a defined threshold of hardware pulses has been reached, preventing over-sensitive scrolling.
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Sensitivity Logic]
+	// From RotaryEncoder_Driver.cpp
+	int64_t newCount = _encoderObj->getCount() / 2;
+	int64_t diff = newCount - _lastCount;
+	
+	_stepAccumulator += diff;
+	if (abs(_stepAccumulator) >= _stepsPerEvent) {
+		
+		bool cw = (_stepAccumulator < 0);
+		if (_flipDir) cw = !cw;
+		
+		trigger(cw ? ENC_CW : ENC_CCW, cw ? "CW" : "CCW");
+		_stepAccumulator = 0;
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Supported Input Gestures}: The driver distinguishes between five distinct physical interactions, allowing for a rich user interface with just one knob:
+	
+	\vspace{0.5cm}
+	
+	\begin{tabular}{|l|l|l|}
+		\hline
+		\textbf{Gesture} & \textbf{Enum Type} & \textbf{Description} \\ \hline
+		Clockwise & \texttt{ENC\_CW} & Rotary knob turned to the right. \\ \hline
+		Counter-Clockwise & \texttt{ENC\_CCW} & Rotary knob turned to the left. \\ \hline
+		Single Click & \texttt{ENC\_CLICK} & Button pressed once. \\ \hline
+		Double Click & \texttt{ENC\_DOUBLE\_CLICK} & Button pressed twice rapidly. \\ \hline
+		Long Press & \texttt{ENC\_LONG\_PRESS} & Button held for a specific duration. \\ \hline
+	\end{tabular}
+	
+	\vspace{1cm}
+	
+	\begin{lstlisting}[language=C++, caption=Handling Button Gestures]
+	// Using glue functions to bridge the static library callbacks to the class instance
+	void RotaryEncoder_Driver::_handleButtonEvent(RotaryRawEvent evt) {
+		trigger(evt, label); // Sends the specific button gesture to the Queue
+	}
+	
+	// Attachment of FSM callbacks
+	_buttonObj->attachClick(_glueClick);
+	_buttonObj->attachDoubleClick(_glueDoubleClick);
+	_buttonObj->attachLongPressStart(_glueLongPress);
+	\end{lstlisting}
+	
+\end{itemize}
+
+\subsection{SD\_MMC Driver}
+
+\hspace{0.5cm} The \textbf{SD\_MMC Driver} serves as the system's "Data Gatekeeper", providing a centralized, thread-safe interface for managing media files (MP3, JPG) and system configurations. In a multi-tasking environment where multiple tasks compete for the same communication bus, this driver ensures data integrity and system stability.
+
+\begin{itemize}
+	\item \textbf{Hardware Integration}: The project utilizes the \textbf{SD\_MMC peripheral} of the ESP32-S3 N16R8. Unlike standard SPI-based SD libraries, SD\_MMC uses the dedicated MMC hardware controller. The driver is configured to run in 1-bit mode, which provides a stable data transfer rate while consuming fewer GPIO pins (CLK, CMD, and D0).
+	
+	\begin{lstlisting}[language=C++, caption=Hardware Initialization]
+	// From SD_MMC_Driver.cpp
+	void SD_MMC_Driver::init(int pin_CLK, int pin_CMD, int pin_D0) {
+		if (_sdMutex == NULL) _sdMutex = xSemaphoreCreateMutex(); // Sync setup
+		
+		SD_MMC.setPins(pin_CLK, pin_CMD, pin_D0); // Hardware pin mapping
+		
+		// Begin in 1-bit mode ("/sdcard" mount point)
+		if (!SD_MMC.begin("/sdcard", true)) { 
+			_isInitialized = false;
+			return;
+		}
+		_isInitialized = true;
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Wrapper Approach}: The driver employs a Wrapper Approach by encapsulating the standard SD\_MMC library within a custom class. This is done for several critical reasons
+	
+	\begin{itemize}
+		\item \textbf{Thread Safety}: Standard libraries are often not "re-entrant," meaning the system could crash if the Webserver tries to write a log while the Audio task is reading a song.
+		
+		\item \textbf{Unified API}: It provides higher-level functions like loadToCache and getFileNameList that handle error checking and bus locking internally, reducing the complexity of the main SysCtrl logic.
+	\end{itemize}
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=higher-level functions]
+	// From SD_MMC_Driver.h
+	//...
+	public:
+		void loadToCache(String folderPath = "", String ext = "");
+		std::vector<FileStruct> getFilesFromCache(String path);
+		void clearCache();
+		std::vector<String> getFileNameList(String path, String filterExt = "");
+		size_t getFileSize(String path);
+		bool readFileRaw(String path, uint8_t* buffer, size_t size);
+		bool isDir(String path);
+		bool writeFile(String path, const char* message);
+		String readFile(String path);
+		bool deleteFile(String path);
+		bool exists(String path);
+	};
+	\end{lstlisting}
+	
+	\item \textbf{Thread Safety}: The most vital mechanism implemented is Mutual Exclusion using a FreeRTOS Mutex. The SD card is a "shared resource". If two tasks access it simultaneously, the communication protocol will fail.
+	
+	\begin{itemize}
+		\item \textbf{Lock/Unlock Pattern}: Every file operation (Read, Write, Delete, Exist check) is wrapped in a lock() and unlock() block. If the resource is busy, the calling task is placed in a "Blocked" state until the bus becomes available.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Atomic File Operation]
+	// From SD_MMC_Driver.cpp
+	bool SD_MMC_Driver::writeFile(String path, const char* message) {
+		if (!_isInitialized) return false;
+		bool success = false;
+		
+		if (lock()) { // Acquire exclusive access to the SD bus
+			File f = SD_MMC.open(path, FILE_WRITE);
+			if (f) {
+				if (f.print(message)) success = true;
+				f.close();
+			}
+			unlock(); // Release for other tasks (Audio/Webserver)
+		}
+		return success;
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Supported PSRAM Caching}: To improve UI performance and reduce SD bus congestion, the driver implements a PSRAM Caching system.
+	
+	\begin{itemize}
+		\item \textbf{Caching Logic}: Large assets, specifically JPG images for the photo album, are pre-loaded into the ESP32-S3's PSRAM. Once cached, SysCtrl can retrieve image data directly from RAM at near-instant speeds without locking the SD bus, leaving the bus entirely free for the Audio Task to stream high-bitrate MP3 files without interruption.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=PSRAM Buffer Allocation]
+	// From SD_MMC_Driver.cpp
+	void SD_MMC_Driver::loadToCache(String folderPath, String ext) {
+		if (lock(2000)) { // Bulk operation requires bus lock
+			File file = root.openNextFile();
+			while (file) {
+				if (isImage(fname)) { // Filter for multimedia assets
+					// Allocate memory directly in high-speed PSRAM
+					uint8_t* ptr = (uint8_t*)ps_malloc(file.size()); 
+					if (ptr != NULL) {
+						file.read(ptr, file.size()); // Copy from SD to RAM
+						_fileCache[idx].buffer = ptr;
+						_fileCache[idx].isLoaded = true;
+					}
+				}
+				file = root.openNextFile();
+			}
+			unlock();
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{System Integration}: In the Smart Dashboard, the SD\_MMC\_Driver serves as the foundation for almost every feature:
+	
+	\begin{itemize}
+		\item \textbf{Media Streaming}: Supplies data chunks to the MAX98357\_Driver.
+		
+		\item \textbf{UI Assets}: Provides JPG data to the TFT\_Driver.
+		
+		\item \textbf{Web Dashboard}: Allows the AppWiFi module to list, upload, and delete files.
+		
+		\item \textbf{Persistence}: Handles JSON configurating through the AppConfig class.
+	\end{itemize}
+	
+\end{itemize}
+
+\newpage
+
+\subsection{MAX98357 Driver}
+
+\hspace{0.5cm} The \textbf{MAX98357 Driver} is a high-performance audio module designed to provide seamless digital-to-analog conversion and amplification. In an RTOS environment, audio is the most time-critical task; any delay in data delivery results in audible "stuttering" or "popping." This driver uses several advanced mechanisms to ensure high-fidelity playback.
+
+\begin{itemize}
+	\item \textbf{Hardware Integration}: The driver interfaces with the \textbf{MAX98357A DAC/Amplifier} using the \textbf{Inter-IC Sound (I2S) protocol}. Unlike traditional PWM audio, I2S is a strictly digital protocol that eliminates analog noise interference. It utilizes three specific signals:
+	
+	\begin{itemize}
+		\item \textbf{BCLK (Bit Clock)}: Synchronizes data bits.
+		
+		\item \textbf{LRC (Left-Right Clock)}: Defines the audio channel and sample rate.
+		
+		\item \textbf{DOUT (Data Out)}: Carries the actual PCM audio data.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=I2S Hardware Configuration]
+	// From MAX98357_Driver.cpp
+	void MAX98357_Driver::init(int pin_bclk, int pin_lrc, int pin_dout, fs::FS* fs, int core) {
+		_audio = new Audio();
+		_audio->setPinout(pin_bclk, pin_lrc, pin_dout); // Configure I2S Hardware pins
+		_audio->setVolume(_defaultVol);
+		
+		// Command Queue for thread-safe communication
+		_cmdQueue = xQueueCreate(10, sizeof(AudioCommand)); 
+		
+		// Pinning the Task to a specific core with Priority 4 (Highest)
+		xTaskCreatePinnedToCore(taskWrapper, "MAX98357Task", 8192, this, 4, &_taskHandle, core);
+	}
+	\end{lstlisting}
+	
+	\item \textbf{I2S DMA and Buffer Management}: To maintain a continuous stream of audio, the driver leverages the ESP32’s \textbf{Direct Memory Access (DMA)} hardware.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: The driver continuously feeds a ring buffer in the background. The \_audio->loop() function manages the transfer of data from the SD card to the I2S DMA hardware.
+		
+		\item \textbf{Benefit}: This decoupling allows the CPU to perform other tasks while the hardware peripheral handles the actual signal output.
+	\end{itemize}
+	
+	\newpage
+
+	\item \textbf{Asynchronous Command Pattern}: To prevent the main system logic (SysCtrl) from being blocked by file I/O or audio processing, the driver implements a Command Pattern using a FreeRTOS Queue.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: Instead of calling functions that wait for the hardware, SysCtrl sends a small AudioCommand structure to a queue. The Audio Task then processes this command whenever the I2S buffer is sufficiently full.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Command Processing Logic]
+	// From MAX98357_Driver.cpp
+	void MAX98357_Driver::run() {
+		AudioCommand cmd;
+		while (true) {
+			// Fill DMA buffer continuously
+			if (_audio) _audio->loop(); 
+			
+			// Non-blocking check for new system commands
+			if (xQueueReceive(_cmdQueue, &cmd, 0) == pdTRUE) {
+				switch (cmd.type) {
+					case CMD_PLAY_FILE:
+					// Start new stream
+					_audio->connecttoFS(*_fs, cmd.path); 
+					_currentState = AUDIO_PLAYING;
+					break;
+					case CMD_TOGGLE:
+					// Pause or Resume playback
+					_audio->pauseResume(); 
+					break;
+				}
+			}
+			// Principles of Dynamic Delay (explained below)
+			vTaskDelay(_currentState == AUDIO_PLAYING ? 1 : 10);
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Core Affinity and Jitter Control}: To improve UI performance and reduce SD bus congestion, the driver implements a PSRAM Caching system.
+	
+	\begin{itemize}
+		\item \textbf{Core 0 Affinity}: In the Smart Dashboard, the Audio Task is pinned to Core 0. This core typically handles the WiFi stack and background services, keeping Core 1 entirely free for UI rendering and JPG decoding. This isolation prevents "jitter" (tiny pauses in music) when the screen is being redrawn.
+		
+		\item \textbf{Priority}: Assigned the highest priority in the system. This ensures that whenever the I2S buffer needs more data, the OS immediately interrupts other tasks to serve the audio driver.
+		
+		\item \textbf{Dynamic Task Delaying}: The task uses a 1ms delay during playback to keep the buffer topped off, but relaxes to a 10ms delay when idle to conserve power and CPU cycles.
+	\end{itemize}
+	
+	\item \textbf{System Integration}:
+	
+	\begin{itemize}
+		\item \textbf{Event-Driven Feedback}: The driver uses a callback to notify SysCtrl when a song finishes. This is done by sending an EVT\_AUDIO\_EOF event back to the main system queue.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=EOF Callback Mechanism]
+	// SysCtrl.cpp: Linking the Audio Driver back to System Logic
+	_audio->onFinish([this]() {
+		int evt = EVT_AUDIO_EOF;
+		// Trigger Auto-Next song logic
+		xQueueSend(_eventQueue, &evt, 0); 
+	});
+	\end{lstlisting}
+
+\end{itemize}
+
+\subsection{TFT Driver}
+
+\hspace{0.5cm} The \textbf{TFT Driver} provides the graphical foundation for the Smart Dashboard, managing high-speed SPI communication and hardware-accelerated image decoding to ensure a fluid user interface.
+
+\begin{itemize}
+	\item \textbf{Hardware Integration}: The driver interfaces with a \textbf{3.2-inch TFT LCD} using the \textbf{SPI protocol}.
+	
+	\begin{itemize}
+		\item \textbf{Performance Optimization}: To achieve high frame rates, the driver uses a dedicated SPI bus.
+		
+		\item \textbf{Controller Setup}: It utilizes the TFT\_eSPI library to handle low-level register configurations and pixel drawing commands.
+	\end{itemize}
+	
+	\item \textbf{Wrapper Approach}: The driver acts as a specialized Graphics Abstraction Layer. It encapsulates the TFT\_eSPI and TJpgDec libraries to provide a \textbf{simplified set of APIs} for the system, such as drawJpg() and fillScreen(), while managing the global state of the display.
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Driver Initialization]
+	// From TFT_Driver.cpp
+	void TFT_Driver::init() {
+		_tft.init(); // Initialize hardware registers
+		_tft.setRotation(3); // Landscape orientation
+		_tft.setSwapBytes(true); // Fix color byte order for ESP32
+		_tft.fillScreen(TFT_BLACK);
+		
+		// Setup JPEG decoder callback
+		TJpgDec.setJpgScale(1);
+		TJpgDec.setSwapBytes(true);
+		TJpgDec.setCallback(tft_output);
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Chunk-Based JPG Decoding}: A critical challenge in embedded systems is displaying large images with limited RAM. The driver solves this using a Callback Mechanism via the TJpgDec library.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: Instead of loading a full 320x240 image into SRAM (which would require ~153KB), the decoder processes the JPG in small blocks (chunks).
+		
+		\item \textbf{TFT Output Logic}: Every time a block is decoded, the tft\_output static function is called to push those specific pixels to the hardware.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=The Decoding Callback]
+	// From TFT_Driver.cpp
+	bool TFT_Driver::tft_output(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t* bitmap) {
+		// Check if we are drawing to an off-screen Sprite (for transitions)
+		if (__activeSprite != nullptr) {
+			__activeSprite->pushImage(x, y, w, h, bitmap);
+			return 1;
+		}
+		// Otherwise, push directly to the SPI hardware bus
+		if (__activeTFT != nullptr) {
+			__activeTFT->pushImage(x, y, w, h, bitmap);
+			return 1;
+		}
+		return 0;
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Double Buffering \& Transitions}: To support the smooth alpha-blend transitions in the photo album, the driver supports Double Buffering using \textbf{TFT\_eSprite}.
+	
+	\begin{itemize}
+		\item \textbf{Flicker-Free Rendering}: By setting a target sprite in drawJpg(), the system can decode an image into RAM first.
+		
+		\item \textbf{Alpha Blending}: The system can then calculate a blend between the "current" and "next" image buffers before the final result is pushed to the screen, preventing the "tearing" effect often seen in SPI displays.
+	\end{itemize}
+	
+	\item \textbf{System Integration}: In the overall system flow, the TFT Driver works closely with SysCtrl and PSRAM:
+	
+	\begin{itemize}
+		\item \textbf{Asset Rendering}: SysCtrl retrieves JPG data pointers from the PSRAM Memory Pool and passes them to drv\_tft.drawJpg().
+		
+		\item \textbf{Theme Engine}: The driver provides the raw pushImage capability used by the drawThemeBitmap function in Screens.cpp to perform real-time color replacement for UI icons based on user settings.
+		
+		\item \textbf{Real-time Updates}: It ensures that high-priority updates (like clock time) are rendered efficiently without blocking the background photo fading task.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=EOF Callback Mechanism]
+	// SysCtrl.cpp: Linking the Audio Driver back to System Logic
+	_audio->onFinish([this]() {
+		int evt = EVT_AUDIO_EOF;
+		// Trigger Auto-Next song logic
+		xQueueSend(_eventQueue, &evt, 0); 
+	});
+	\end{lstlisting}
+	
+\end{itemize}
+
+\subsection{Configuration Management System (AppConfig)}
+
+\hspace{0.5cm} The \textbf{AppConfig} module serves as the central "Memory Bank" for the Smart Dashboard. It handles the persistent storage of user preferences, such as WiFi credentials, UI themes, and system settings, ensuring they are preserved across reboots.
+
+\begin{itemize}
+	\item \textbf{Wrapper Approach}: Instead of allowing different parts of the system to access the SD card configuration file directly, the AppConfig class acts as a Middleware Wrapper. This abstracts the file system (FS) operations and the JSON parsing logic away from the main application.
+	
+	\begin{itemize}
+		\item \textbf{Logic}: It encapsulates the ArduinoJson library to manage data in RAM and only touches the hardware (SD Card) during load or save operations. This decoupling allows the developer to change the storage medium (e.g., from SD Card to Internal Flash) or the data format without modifying the high-level logic in SysCtrl.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Abstraction and Initialization]
+	// From AppConfig.cpp
+	void AppConfig::init(fs::FS* fs) {
+		_fs = fs; // Bind to the Hardware File System (SD_MMC)
+		load();   // Populate RAM cache from disk
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Thread-Safe Resource Protection (Mutual Exclusion)}: In a multi-tasking RTOS environment, configuration data is a \textbf{Shared Resource}. For example, the Webserver Task might try to update a color setting while the \textbf{SysCtrl Task} is reading it to draw the screen.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: The driver uses a \textbf{Mutex (xSemaphoreCreateMutex)} to ensure Mutual Exclusion.
+		
+		\item \textbf{Implementation}: Every read (get) and write (set) operation must "take" the mutex, perform the task, and "give" it back immediately. This prevents "Race Conditions" where two tasks might corrupt the JSON document simultaneously.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Mutex Synchronization]
+	// From AppConfig.h
+	template <typename T>
+	T get(const char* key) {
+		// Attempt to lock the resource for 100ms
+		if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100))) {
+			T value = _doc[key].as<T>();
+			xSemaphoreGive(_mutex); // Release the lock
+			return value;
+		}
+		return T(); // Fail-safe return
+	}
+	\end{lstlisting}
+	
+	\item \textbf{JSON Serialization}: The module uses \textbf{JSON (JavaScript Object Notation)} for its storage format, which offers high flexibility for complex data types like hex color codes and strings.
+	
+	\begin{itemize}
+		\item \textbf{Serialization}: When a setting is changed via set(), the driver automatically triggers the save() function. The internal JsonDocument is converted into a string and written to the SD card.
+		
+		\item \textbf{Corruption Handling}: During the load() sequence, the driver checks if the file exists or if the JSON data is valid. If corruption is detected, it automatically resets to a set of pre-defined Default Values to prevent a system crash.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Atomic Save Mechanism]
+	// From AppConfig.cpp
+	void AppConfig::save() {
+		if (!_fs) return;
+		File file = _fs->open(_filename, "w"); // Open for writing
+		if (file) {
+			serializeJson(_doc, file); // Convert RAM data to File data
+			file.close();
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Template-Based Generic API}: To support various data types (integers for volume, strings for SSID, booleans for flags) without writing redundant code, AppConfig utilizes C++ Templates.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: The get<T> and set<T> functions are generic. The compiler automatically generates the correct logic for the specific data type requested by the caller.
+		
+		\item \textbf{Usage}: This allows SysCtrl to fetch a color as an int or a WiFi name as a String using the exact same interface.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Template Set Function]
+	// From AppConfig.h
+	template <typename T>
+	void set(const char* key, T value) {
+		if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100))) {
+			_doc[key] = value; // Update RAM cache
+			save();            // Commit to Hardware (SD Card)
+			xSemaphoreGive(_mutex);
+		}
+	}
+	\end{lstlisting}
+	
+	\newpage
+	
+	\item \textbf{System Intergration}:
+	
+	\begin{itemize}
+		\item \textbf{User Interface}: Screens.cpp uses get() to retrieve the colorPrimary, colorText, and colorBg to apply the user's custom theme at runtime.
+		
+		\begin{lstlisting}[language=C++, caption=User Interface]
+		// From SysCtrl.cpp integration for UI
+		SysConfig.colorPrimary = _config.get<int>("col_pri");
+		SysConfig.colorText    = _config.get<int>("col_txt");
+		SysConfig.colorBg      = _config.get<int>("col_bg");
+		\end{lstlisting}
+		
+		\item \textbf{Connectivity}: AppWiFi relies on this module to store and retrieve the home network's SSID and Password.
+		
+		\begin{lstlisting}[language=C++, caption=AppWiFi usage]
+		// From SysCtrl.cpp integration for WiFi
+		String savedSSID = _config.get<String>("wifi_ssid");
+		if (savedSSID.length() > 0) {
+			_appWifi.startSTA(savedSSID, _config.get<String>("wifi_pass"));
+		}
+		\end{lstlisting}
+		
+		\item \textbf{Web Dashboard}: When a user updates settings via the Async Web Interface, the SysCtrl task calls AppConfig::set() to permanently store the new values before rebooting the device.
+		
+		\begin{lstlisting}[language=C++, caption=Web Dashboard usage]
+		// From SysCtrl.cpp handling web-saved events
+		if (evt == EVT_SAVE_SETTINGS) {
+			_config.set("col_pri", d.colPrimary);
+			_config.set("interval", d.interval);
+			ESP.restart(); // Reboot to apply changes
+		}
+		\end{lstlisting}
+	\end{itemize}
+\end{itemize}
+
+\subsection{Wireless Connectivity \& Web Interface (AppWiFi)}
+
+\hspace{0.5cm} The \textbf{AppWiFi} module manages the wireless communication stack of the Smart Dashboard, providing a dual-mode connectivity solution \textbf{(Station and Access Point)} and an \textbf{asynchronous web interface} for remote management.
+
+\begin{itemize}
+	\item \textbf{Dual-Mode Networking Strategy}: The system implements a flexible networking logic that adapts to the current environment
+	
+	\begin{itemize}
+		\item \textbf{Station (STA) Mode}: The primary mode where the device connects to an existing home router using credentials stored in AppConfig.
+		
+		\item \textbf{Access Point (AP) Mode}: A "Fallback" or "Setup" mode where the device creates its own WiFi network. This allows users to connect directly to the dashboard to configure settings even if no external WiFi is available.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Connection Logic]
+	// From AppWiFi.cpp
+	void AppWiFi::startSTA(String ssid, String pass) {
+		WiFi.mode(WIFI_STA); // Set to client mode
+		WiFi.begin(ssid.c_str(), pass.c_str());
+		_connectStatus = WIFI_STATUS_CONNECTING;
+	}
+	
+	void AppWiFi::startAP(String ssid, String pass) {
+		WiFi.mode(WIFI_AP); // Set to hotspot mode
+		WiFi.softAP(ssid.c_str(), pass.c_str());
+		_dnsServer.start(53, "*", WiFi.softAPIP()); // Captive Portal setup
+		setupAPRoutes(); // Load specific configuration routes
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Asynchronous Webserver Architecture}: To ensure the system remains responsive while handling web requests, the module utilizes the \textbf{ESPAsyncWebServer} library.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: Unlike traditional servers that halt the CPU to handle a request, this asynchronous server processes network traffic in the background. This allows the \textbf{Audio Task} and \textbf{TFT Task} to continue running without interruption while a user is uploading a file via the web.
+		
+		\item \textbf{RESTful API Design}: The server exposes endpoints like /list, /upload, and /api/save-settings that exchange data in JSON format, enabling a modern, responsive web dashboard.
+	\end{itemize}
+	
+	\item \textbf{Captive Portal and WiFi Polling}: In AP mode, the driver implements a Captive Portal using a DNS server. This automatically redirects any connected device to the configuration page. Furthermore, the update() function runs a polling mechanism to monitor connection status and handle retries without blocking the RTOS task.
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Captive Portal and WiFi Polling]
+	// From AppWiFi.cpp: Periodic status check
+	void AppWiFi::update() {
+		if (_connectStatus == WIFI_STATUS_CONNECTING) {
+			if (WiFi.status() == WL_CONNECTED) {
+				_connectStatus = WIFI_STATUS_SUCCESS;
+				setupSTARoutes(); // Initialize dashboard routes
+			} 
+			else if (millis() - _connectStartTime > WIFI_CONNECT_TIMEOUT) { 
+				_connectStatus = WIFI_STATUS_FAIL; // Handle timeout
+			}
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Remote Resource Management (Upload/Delete)}: The web interface provides full-stack management for the SD card assets.
+	
+	\begin{itemize}
+		\item \textbf{File Upload}: Implements a streaming upload handler that writes data chunks directly to the SD card, preventing RAM overflow when handling large MP3 or JPG files.
+		
+		\item \textbf{Real-time Logging}: Uses an event-driven signal (EVT\_WEBSERVER\_LOG) to push "added" or "deleted" notifications back to the SysCtrl task for display on the screen.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Streaming Upload Handler]
+	// From AppWiFi.cpp
+	void AppWiFi::handleUpload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+		static File fsUploadFile;
+		if(!index){ // First chunk
+			String path = folder + filename;
+			fsUploadFile = _fs->open(path, FILE_WRITE);
+		}
+		// Write chunks sequentially
+		if(fsUploadFile) fsUploadFile.write(data, len);
+		if(final){ // Last chunk received
+			fsUploadFile.close();
+			// Notify System Controller
+			sendLogToUI("added " + filename); 
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{System Intergration}:
+	
+	\begin{itemize}
+		\item \textbf{Remote Configuration}: Users can change the UI theme colors and system parameters via a visual color picker, which AppWiFi then sends to AppConfig.
+		
+		\begin{lstlisting}[language=C++, caption=Handling Settings Save via Web]
+		// From AppWiFi.cpp - Processing POST request from the Web Dashboard
+		_server->on("/api/save-settings", HTTP_POST, [](AsyncWebServerRequest *r){}, NULL,
+		[this](AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
+			// ... Deserialization of JSON data from browser ...
+			_tempConfig.colPrimary = hexToRGB565(doc["colPrimary"].as<String>());
+			_tempConfig.interval   = doc["interval"].as<int>();
+			
+			r->send(200, "application/json", "{\"status\":\"ok\"}");
+			// Notify SysCtrl to update AppConfig
+			if (_eventQueue) {
+				int evt = _saveSettingsEventId; 
+				xQueueSend(_eventQueue, &evt, 0); 
+			}
+		}
+		);
+		\end{lstlisting}
+		
+		\item \textbf{OTA Asset Management}: Allows users to update the music playlist or photo album wirelessly without removing the SD card from the device.
+		
+		\begin{lstlisting}[language=C++, caption=Remote File Deletion]
+		// From AppWiFi.cpp - Web Delete action to File System
+		void AppWiFi::handleDelete(AsyncWebServerRequest *request) {
+			if (request->hasParam("path", true)) {
+				String path = request->getParam("path", true)->value();
+				if (_fs->exists(path)) {
+					// Physical removal from SD Card
+					_fs->remove(path); 
+					// Notify UI of the change
+					sendLogToUI("deleted " + filename); 
+					request->send(200, "application/json", "{\"status\":\"success\"}");
+				}
+			}
+		}
+		\end{lstlisting}
+		
+		\item \textbf{Status Reporting}: Communicates the IP address and connection status to the SCR\_Webserver state for user feedback.
+		
+		\begin{lstlisting}[language=C++, caption=Relaying Network State to Display]
+		// From SysCtrl.cpp - Bridging AppWiFi state to the Screen state
+		if (_currentScreen == SCR_WEBSERVER) {
+			// Fetch real-time data from AppWiFi
+			SCR_Webserver.setConnectionState(_appWifi.isConnected());
+			SCR_Webserver.setLocalIP(_appWifi.getLocalIP());
+			
+			// Update the TFT display
+			SCR_Webserver.draw(&_tft->_tft);
+		}
+		\end{lstlisting}
+		
+		\item \textbf{Connectivity Initialization}: By retrieving saved credentials from AppConfig during the boot sequence, AppWiFi ensures the dashboard remains connected to the user's home network automatically.
+		
+		\begin{lstlisting}[language=C++, caption=Configuration-driven Connection]
+		// From SysCtrl.cpp - System Boot Sequence
+		// Get from AppConfig
+		String savedSSID = _config.get<String>("wifi_ssid"); 
+		String savedPass = _config.get<String>("wifi_pass");
+		
+		if (savedSSID.length() > 0) {
+			// Attempt to connect to the saved home network
+			_appWifi.startSTA(savedSSID, savedPass); 
+		} else {
+			// Fallback to AP Mode for initial setup
+			_appWifi.startAP(WIFI_AP_SSID, WIFI_AP_PASS); 
+		}
+		\end{lstlisting}
+	\end{itemize}
+\end{itemize}
+
+\subsection{Screen Finite State Machine (Screens)}
+
+\hspace{0.5cm} The User Interface of the Smart Dashboard is managed through a \textbf{Finite State Machine} (FSM) architecture. Instead of a monolithic block of code, each screen is treated as an independent state with its own lifecycle, ensuring that the UI remains modular and scalable.
+
+\begin{itemize}
+	\item \textbf{State Abstraction \& Modular Design}: The system defines clear states: \textbf{SCR\_BOOT}, \textbf{SCR\_HOME}, \textbf{SCR\_SETTINGS}, and \textbf{SCR\_WEBSERVER}. Each state is encapsulated in a dedicated class that manages its own graphics, animations, and focus logic.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: Each screen class provides an init() method for one-time setup (rendering static backgrounds) and a draw() method for dynamic updates (refreshing sensor data or photo transitions). This prevents the "Spaghetti Code" typically found in large UI projects by isolating the drawing logic of the Music Player from the Webserver status page.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=SCR\_BOOT Example]
+	// From Screens.h
+	class ScreenBoot {
+		// Private variables
+		private:
+			int SQ_SIZE = 22;
+			int GAP = 4;
+			int FINAL_GAP = 20;
+			int boot_phase = 0;
+			float fly_progress = 0.0;
+			int boot_angle = 0;
+			int boot_timer = 0;
+			int cx = 160, cy = 120;
+			int text_brightness = 0;
+			
+			struct RectPos { int x; int y; };
+			RectPos prev_pos[4];
+			
+			int lerp(int start, int end, float t);
+		
+		public:
+			bool isFinished = false;
+			
+			// Renders static frames
+			void init();
+			
+			// Renders dynamic data
+			void draw(TFT_eSPI* tft);
+	};
+	\end{lstlisting}
+	
+	\item \textbf{Event-Driven Interaction Mapping}: The FSM relies on SysCtrl to act as the \textbf{state transitioner}. When an input event (e.g., INPUT\_ENC\_CW) is received, the system delegates the logic to the currently active state.
+
+	\begin{itemize}
+		\item \textbf{Principle}: The same physical action (turning the knob) results in different logical outcomes based on the state—scrolling through music in SCR\_HOME versus changing theme colors in SCR\_SETTINGS.
+	\end{itemize}
+		
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=State-Dependent Input Handling]
+	// From SysCtrl.cpp
+	void SysCtrl::handleInput(SystemEventID evt) {
+		switch (_currentScreen) {
+			case SCR_HOME:      logicHome(evt); break;   
+			case SCR_SETTINGS:  logicSettings(evt); break; 
+			case SCR_WEBSERVER: logicWebserver(evt); break; 
+		}
+	}
+	\end{lstlisting}
+	
+	
+	\item \textbf{Alpha-Blending \& Transition States}: The SCR\_HOME state implements a "Sub-FSM" to handle the smooth transition of photos.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: It uses two image buffers in RAM \_pBufNow and \_pBufNext. During a transition, the system calculates a weighted average of pixels using the alphaBlend algorithm, creating a professional fade-in/fade-out effect.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Alpha-Blend Transition Logic]
+	// From Screens.cpp: Inside drawPhotoWidget
+	if (_isFading) {
+		_fadeAlpha += FADE_ANIM_STEP; // Increment opacity (0 to 255)
+		for (int i = 0; i < PHOTO_W * PHOTO_H; i++) {
+			// Calculate the blended pixel color
+			uint16_t blendedPixel = tft->alphaBlend((uint8_t)_fadeAlpha, _pBufNext[i], _pBufNow[i]);
+			_sprPhoto->drawPixel(i % PHOTO_W, i / PHOTO_W, blendedPixel);
+		}
+	}
+	\end{lstlisting}
+	
+	
+	\item \textbf{Runtime Palette Swapping}: The UI supports real-time theme customization through a Color Mapping algorithm.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: Bitmaps are stored in Flash with placeholder values (e.g., ASSET\_COLOR\_PRIMARY). During the draw cycle, the system replaces these placeholders with the user's preferred colors fetched from AppConfig.
+	\end{itemize}
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Runtime Color Replacement]
+	// From Screens.cpp: drawThemeBitmap logic
+	for (int col = 0; col < w; col++) {
+		uint16_t pixel = lineBuffer[col];
+		// Map placeholder colors to User Settings from AppConfig
+		if (pixel == ASSET_COLOR_PRIMARY) {
+			lineBuffer[col] = SysConfig.colorPrimary;
+		} else if (pixel == ASSET_COLOR_TEXT) {
+			lineBuffer[col] = SysConfig.colorText;
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{System Intergration}: The Screen FSM acts as the visual front-end for the entire dashboard, integrating various data streams into a coherent user experience.
+	
+	\begin{itemize}
+		\item \textbf{Sensor Integration}: Fetches real-time environmental data via the \textbf{SensorData struct}.
+		
+		\item \textbf{Audio Status}: Displays playback progress and song titles received from the MAX98357\_Driver.
+		
+		\item \textbf{Networking}: Visualizes the WiFi connection status and IP address provided by AppWiFi.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=UI-System Integration]
+	// From SysCtrl.cpp: Feeding data to the UI State
+	void SysCtrl::updateDisplay() {
+		if (_currentScreen == SCR_HOME) {
+			// 1. Fetch data from Drivers
+			SensorData d = _sensor->getData(); 
+			
+			// 2. Feed data to the Screen Object
+			SCR_Home.setSensor(d.temperature, d.humidity);
+			SCR_Home.setMusic(currentTitle, _audio->isPlaying(), _currentVol, _isShuffle, formatTime(_playbackSeconds));
+			
+			// 3. Trigger the State's draw function
+			SCR_Home.draw(&_tft->_tft);
+		}
+	}
+	\end{lstlisting}
+\end{itemize}
+
+\subsection{System Controller (SysCtrl)}
+
+\hspace{0.5cm} The \textbf{SysCtrl class} acts as the "\textbf{Operating System Kernel}" of the Smart Dashboard. It is the central authority that manages task synchronization, event dispatching, and resource arbitration between all hardware drivers and application modules.
+
+\begin{itemize}
+	\item \textbf{Multi-Queue Coordination via QueueSet}: The most critical mechanism in SysCtrl is the \textbf{FreeRTOS QueueSet}. Instead of the CPU wasting cycles by constantly polling different drivers, SysCtrl remains in a Blocked State, consuming 0\% CPU until a specific event occurs. It monitors both user inputs and internal system signals through a single unified gateway.
+	
+	\begin{itemize}
+		\item \textbf{inputQueue}: Buffers high-speed interactions from the Rotary Encoder.
+		
+		\item \textbf{eventQueue}: Processes asynchronous signals such as EVT\_AUDIO\_EOF (end of song) or EVT\_SAVE\_SETTINGS.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=The Event-Driven Heartbeat]
+	// SysCtrl.cpp: Initialization of the Queue Management System
+	void SysCtrl::init() {
+		_inputQueue = xQueueCreate(10, sizeof(int)); 
+		_eventQueue = xQueueCreate(10, sizeof(int));
+		_queueSet   = xQueueCreateSet(20); // Combined capacity
+		// Attach individual queues to the Set
+		xQueueAddToSet(_inputQueue, _queueSet);
+		xQueueAddToSet(_eventQueue, _queueSet);
+	}
+	
+	void SysCtrl::run() {
+		QueueSetMemberHandle_t activeQueue;
+		int evtInt;
+		while(true) {
+			// Block indefinitely or until SYSTEM_FRAME_TIME expires
+			activeQueue = xQueueSelectFromSet(_queueSet, pdMS_TO_TICKS(SYSTEM_FRAME_TIME));
+			
+			if (activeQueue == _inputQueue) {
+				xQueueReceive(_inputQueue, &evtInt, 0);
+				// Process User Interaction
+				handleInput((SystemEventID)evtInt); 
+			} 
+			else if (activeQueue == _eventQueue) {
+				xQueueReceive(_eventQueue, &evtInt, 0);
+				// Process Logic Signal
+				handleSystemEvent((SystemEventID)evtInt); 
+			}
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Resource Arbitration \& Race Condition Prevention}: SysCtrl manages the "Shared Resource Problem". For instance, the SD Card is a critical section shared between the Audio Task and the Webserver. SysCtrl ensures that before a heavy file-system operation (like saving WiFi config) occurs, the audio stream is halted to release the bus Mutex.
+	
+	\begin{lstlisting}[language=C++, caption=Safe Configuration Update]
+	// SysCtrl.cpp: Logic to handle configuration saving safely
+	if (evt == EVT_SAVE_WIFI_CONFIG) {
+		stop(); // Immediately stop Audio to release SD_MMC Mutex
+		
+		// Retrieve transient data from AppWiFi
+		String newSSID = _appWifi.getNewSSID();
+		String newPass = _appWifi.getNewPass();
+		
+		// Commit to persistent storage via AppConfig
+		_config.set("wifi_ssid", newSSID);
+		_config.set("wifi_pass", newPass);
+		
+		ESP.restart(); // Reboot to apply clean state
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Runtime Palette Swapping}: The UI supports real-time theme customization through a Color Mapping algorithm.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: Bitmaps are stored in Flash with placeholder values (e.g., ASSET\_COLOR\_PRIMARY). During the draw cycle, the system replaces these placeholders with the user's preferred colors fetched from AppConfig.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Runtime Color Replacement]
+	// From Screens.cpp: drawThemeBitmap logic
+	for (int col = 0; col < w; col++) {
+		uint16_t pixel = lineBuffer[col];
+		// Map placeholder colors to User Settings from AppConfig
+		if (pixel == ASSET_COLOR_PRIMARY) {
+			lineBuffer[col] = SysConfig.colorPrimary;
+		} else if (pixel == ASSET_COLOR_TEXT) {
+			lineBuffer[col] = SysConfig.colorText;
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Advanced Memory Management: Slot-based PSRAM Pool}: To handle high-resolution JPEG images without causing \textbf{Heap Fragmentation}, SysCtrl implements a manual memory pool in \textbf{PSRAM}. It calculates the maximum possible size for an image slot and allocates a contiguous block of memory in the external 8MB SPIRAM during the boot sequence.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: It uses two image buffers in RAM \_pBufNow and \_pBufNext. During a transition, the system calculates a weighted average of pixels using the alphaBlend algorithm, creating a professional fade-in/fade-out effect.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=PSRAM Allocation Logic]
+	// SysCtrl.cpp: Contiguous memory pool for assets
+	void SysCtrl::loadPhotosToPSRAM() {
+		// 1. Identify max slot size required
+		for (const String& name : fNames) {
+			size_t s = drv_sd.getFileSize(path + "/" + name);
+			if (s > maxFileSize) maxFileSize = s;
+		}
+		
+		// 2. Allocate the entire pool at once to prevent fragmentation
+		_photoPoolPtr = (uint8_t*)heap_caps_malloc(maxFileSize * fNames.size(), MALLOC_CAP_SPIRAM);
+		
+		// 3. Map individual files into fixed slots
+		for (int i = 0; i < fNames.size(); i++) {
+			uint8_t* slotPtr = _photoPoolPtr + (i * maxFileSize);
+			drv_sd.readFileRaw(fullPath, slotPtr, actualSize);
+			// Link pointer to the Cache vector for UI retrieval
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{The Global Frame Timer \& Dirty Flag Logic}: To prevent the TFT from flickering and to save CPU cycles on Core 1, SysCtrl implements a \textbf{Dirty Flag (\_isDirty) mechanism}. The screen is not redrawn constantly; instead, it only refreshes when a state change is detected or the SYSTEM\_FRAME\_TIME (usually 50ms) has elapsed.
+	
+	\begin{itemize}
+		\item \textbf{Logic}: Any driver or logic that changes the data (e.g., a new song starts or a button is clicked) calls requestRender(), which sets \_isDirty = true.
+		
+		\item \textbf{Mechanism}: The main loop checks this flag before calling updateDisplay(), ensuring that heavy drawing operations only occur when absolutely necessary.
+	\end{itemize}
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Dirty Flag \& Rendering Control]
+	// From SysCtrl.cpp: Controlling the render cycle
+	void SysCtrl::run() {
+		while(true) {
+			uint32_t now = millis();
+			// Force a refresh for animations or periodic updates (e.g., clock)
+			if (now - _lastRenderTime >= 1000) _isDirty = true; 
+			
+			if (_isDirty) {
+				updateDisplay(); // Only draw when data has changed
+				_isDirty = false;
+				_lastRenderTime = now;
+			}
+			// Small delay to allow other Core 1 tasks to breathe
+			vTaskDelay(pdMS_TO_TICKS(5)); 
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{System Integration}: SysCtrl acts as the "Glue" that binds driver data to the UI. It formats raw numbers (seconds) into human-readable strings (M:SS) and feeds them to the Screen FSM.
+	
+	\begin{lstlisting}[language=C++, caption=Data Binding \& Formatting]
+	// From SysCtrl.cpp: Preparing data for the Home Screen
+	void SysCtrl::updateDisplay() {
+		if (_currentScreen == SCR_HOME) {
+			// Bind Sensor Data
+			SensorData d = _sensor->getData(); // Fetch from Core 1 Task
+			SCR_Home.setSensor(d.temperature, d.humidity);
+			
+			// Format and Bind Audio Data
+			String title = getSongTitle(_currentSongIndex);
+			SCR_Home.setMusic(title, _audio->isPlaying(), _currentVol, _isShuffle, formatTime(_playbackSeconds));
+			
+			// Final Draw call
+			SCR_Home.draw(&_tft->_tft);
+		}
+	}
+	\end{lstlisting}
+	
+	\newpage
+	
+	\item \textbf{The FSM State Transition Flow}: SysCtrl manages the transition between screens by resetting the environment for each state. For example, switching to the Webserver Screen requires stopping the Audio Task to release the SD card bus.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=1\textwidth]{image/SysCtrl_Flow.drawio.png}
+		\caption{SysCtrl Global Orchestrator}
+	\end{figure}
+	
+	\begin{itemize}
+		\item[*] \textbf{Example}: Switching to SCR\_WEBSERVER
+		
+		\item[1.] \textbf{Event Received}: EVT\_SCR\_WEBSERVER arrives in the eventQueue.
+		
+		\item[2.] \textbf{Resource Cleanup}: stop() is called to halt the audio stream.
+		
+		\item[3.] \textbf{Peripheral Reconfiguration}: \_appWifi.startWebserver() is triggered.
+		
+		\item[4.] \textbf{State Initialization}: SCR\_Webserver.init() draws the new background and sets the initial UI focus.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=FSM Transition Logic]
+	// From SysCtrl.cpp: Handling the "Webserver Mode" transition
+	if (evt == EVT_SCR_WEBSERVER) {
+		_currentScreen = SCR_WEBSERVER;
+		// Resource arbitration: Stop audio to prioritize SD bus for Web
+		stop(); 
+		
+		if (_appWifi.isConnected()) {
+			// Start the async server stack
+			_appWifi.startWebserver();
+			SCR_Webserver.setLocalIP(_appWifi.getLocalIP());
+		} else {
+			// Fallback to AP mode
+			_appWifi.startAP(WIFI_AP_SSID, WIFI_AP_PASS); 
+		}
+		// Reset UI to Webserver layout
+		SCR_Webserver.init(&_tft->_tft); 
+	}
+	\end{lstlisting}
+\end{itemize}
+
+\newpage
+
+\section{Implemetations}
+
+\subsection{Boot Sequence}
+
+\hspace{0.5cm} The \textbf{Boot sequence} is a critical phase where the SysCtrl coordinates the \textbf{sequential initialization of hardware drivers} and \textbf{loads system assets} before launching the multitasking kernel.
+
+\begin{itemize}
+	\item \textbf{Flowchart of the Boot Sequence}: 
+	
+	\begin{itemize}
+		\item[1.] \textbf{Hardware HAL Initialization}: Serial, SD\_MMC, and I2C/SPI buses are started.
+		
+		\item[2.] \textbf{Asset Loading}: The system scans the SD card for music and photos, then caches photos into PSRAM to prevent UI lag later.
+		
+		\item[3.] \textbf{Config Retrieval}: AppConfig pulls JSON data to set the system's theme and volume.
+		
+		\item[4.] \textbf{UI Boot Animation}: The SCR\_BOOT state executes a multi-phase animation to provide visual feedback while background tasks (like WiFi) are starting.
+		
+		\item[5.] \textbf{Task Launch}: The SysCtrlTask is created, and the FSM transitions to SCR\_HOME.
+	\end{itemize}
+	
+	\item \textbf{Sequential Dependency Management}: The boot sequence uses a "Blocking Initialization" strategy within the init() function to ensure that critical resources (like the SD Card) are ready before the SysCtrl task begins processing events.
+	
+	\begin{lstlisting}[language=C++, caption=System Bootstrapping]
+	// From SysCtrl.cpp: The Initialization Sequence
+	void SysCtrl::init() {
+		// 1. Critical Hardware First
+		drv_sd.init(SD_MMC_CLK, SD_MMC_CMD, SD_MMC_D0); // Storage gatekeeper
+		drv_tft.init(); // Display output
+		
+		// 2. Load User Environment
+		_config.init(&SD_MMC); // Loads JSON settings
+		reloadAssets();        // Scans SD and Load Photos to PSRAM Memory Pool
+		
+		// 3. Set Initial State
+		_currentScreen = SCR_BOOT;
+		SCR_Boot.init(); // Start the flying square animation
+		
+		// 4. Launch Multitasking Kernel
+		xTaskCreatePinnedToCore(taskWrapper, "SysCtrlTask", 8192, this, 3, &_taskHandle, 1);
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Animation Phases in SCR\_BOOT}: The boot animation is divided into logical phases within the draw() loop. This ensures the animation is smooth and only transitions to the Home screen once the "Finished" flag is set.
+	
+	\begin{lstlisting}[language=C++, caption=Boot Animation Logic]
+	// From Screens.cpp: Multi-phase Boot Logic
+	void ScreenBoot::draw(TFT_eSPI* _tft) {
+		if (boot_phase == 0) {
+			// Phase 0: "Flying Squares" using Lerp (Linear Interpolation)
+			float ease = 1.005 - pow(1.0 - fly_progress, 2); 
+			// ... drawing squares ...
+			if (fly_progress >= 1.0) boot_phase = 1;
+		}
+		else if (boot_phase == 1) {
+			// Phase 1: Text Fade-in and Spinner animation
+			// Signal for SysCtrl to swap screens
+			if (boot_timer > 100) isFinished = true; 
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Transitioning to Home}: The SysCtrl loop constantly monitors the state of the boot screen. Once isFinished is true, it pushes a transition event into the queue to switch the system to the main dashboard.
+	
+	\begin{lstlisting}[language=C++, caption=Screen Swap Implementation]
+	// From SysCtrl.cpp: Handling the state transition
+	void SysCtrl::updateDisplay() {
+		if (_currentScreen == SCR_BOOT) {
+			SCR_Boot.draw(&_tft->_tft);
+			
+			if (SCR_Boot.isFinished) {
+				// Send event to self to trigger FSM change
+				sendEvent(_eventQueue, EVT_SCR_HOME); 
+			}
+		}
+	}
+	\end{lstlisting}
+\end{itemize}
+
+\newpage
+
+\subsection{Photo Widget}
+
+\hspace{0.5cm} The \textbf{Photo Widget} is one of the most resource-intensive components of the Smart Dashboard. It utilizes advanced memory management and graphical algorithms to deliver smooth transitions without interrupting the audio stream or the system's responsiveness.
+
+\begin{itemize}
+	\item \textbf{PSRAM Caching \& Memory Pool Mechanism}: To prevent "SD Bus Contention"—where the audio stream stutters because the display is reading a large JPG file from the same SD card—the system employs a \textbf{PSRAM Caching Layer}.
+	
+	\begin{itemize}
+		\item \textbf{Principle}: During the system's boot or an asset reload, the raw JPG data is moved from the slow SD card to the \textbf{high-speed 8MB Octal PSRAM}.
+		
+		\item \textbf{Implementation}: By using ps\_malloc, the system allocates blocks in the external SPIRAM, ensuring that the internal SRAM remains free for high-priority tasks.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=PSRAM Buffering]
+	// From SysCtrl.cpp: Pre-loading assets to avoid SD latency
+	void SysCtrl::reloadAssets() {
+		File root = drv_sd.getFS().open("/widgets/photos");
+		while(File file = root.openNextFile()){
+			if(file.name().endsWith(".jpg")){
+				PhotoItem item;
+				item.size = file.size();
+				// Allocate memory in the external 8MB PSRAM pool
+				item.data = (uint8_t*)ps_malloc(item.size); 
+				if(item.data) {
+					// Cache JPG data permanently in RAM
+					file.read(item.data, item.size); 
+					_photoCache.push_back(item);
+				}
+			}
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Non-Repeating Randomization Algorithm}: To provide a dynamic user experience, the widget cycles through photos randomly. However, a simple random generator might pick the same photo twice in a row.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: The widget uses a Rejection Sampling logic. It generates a random index and checks it against the current photo index (\_photoIdx). If they are identical, it "rejects" the result and re-rolls until a new image is found.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Random Selection]
+	// From Screens.cpp: Inside drawPhotoWidget
+	int nextIdx = _photoIdx;
+	if (_photoCache->size() > 1) { 
+		// Ensure the new photo is different from the current one
+		while (nextIdx == _photoIdx) {
+			nextIdx = random(0, _photoCache->size()); 
+		}
+	}
+	_photoIdx = nextIdx; // Commit to the new index
+	\end{lstlisting}
+	
+	\item \textbf{Dual-Buffer Decoding Strategy}: Rendering a JPG directly to the screen while cross-fading is impossible without flickering. The widget uses two dedicated framebuffers to manage the transition state.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: 
+		
+		\begin{itemize}
+			\item \textbf{\_pBufNow}: Stores the pixels of the currently visible image.
+			
+			\item \textbf{\_pBufNext}: Acts as a "Back Buffer" where the next image is decoded in the background.
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Background Decoding]
+	// From Screens.cpp: Decoding to the hidden "Next" buffer
+	void ScreenHome::decodeImage(int index, uint16_t* buffer) {
+		_decodePtr = buffer; // Point the JPG decoder callback to the next buffer
+		uint8_t* jpgData = (*_photoCache)[index].data;
+		size_t jpgSize = (*_photoCache)[index].size;
+		
+		// Decode from PSRAM JPG data directly into the pixel buffer
+		TJpgDec.drawJpg(0, 0, jpgData, jpgSize); 
+		_decodePtr = nullptr;
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Real-Time Alpha-Blended Cross-Fade}: The smooth visual transition is achieved through a software-based alpha-blending algorithm.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: During the "Fading State," the system iterates through every pixel of the widget. For each position, it reads the pixel from \_pBufNow and \_pBufNext, then calculates an intermediate color based on the current \_fadeAlpha (0 to 255).
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=The Alpha-Blend Loop]
+	// From Screens.cpp: Calculating the transition frame
+	_fadeAlpha += FADE_ANIM_STEP; // Increment opacity (e.g., +5 per frame)
+	
+	for (int i = 0; i < PHOTO_W * PHOTO_H; i++) {
+		uint16_t pixelOld = _pBufNow[i];
+		uint16_t pixelNew = _pBufNext[i];
+		
+		// Weighted average of colors: (Alpha * New) + ((1 - Alpha) * Old)
+		uint16_t blendedPixel = tft->alphaBlend((uint8_t)_fadeAlpha, pixelNew, pixelOld);
+		
+		_sprPhoto->drawPixel(i % PHOTO_W, i / PHOTO_W, blendedPixel);
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Non-Blocking Interval Polling}: The Photo Widget must not block the main SysCtrl loop, otherwise, the clock would stop ticking and the encoder would feel "laggy".
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: It uses a Non-blocking Timer based on millis(). The widget stays in an IDLE state until the configured photoInterval has passed. Only then does it trigger the isFading flag to start the animation state.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Interval Logic]
+	// From Screens.cpp: State-based execution
+	void ScreenHome::drawPhotoWidget(TFT_eSPI* tft) {
+		// 1. Check if it's time to rotate (Non-blocking)
+		if (!_isFading && (millis() - _photoTimer > SysConfig.photoInterval)) {
+			// Trigger transition setup...
+			_isFading = true;
+			_fadeAlpha = 0;
+		}
+		
+		// 2. Handle the Animation state independently
+		if (_isFading) {
+			// Run cross-fade logic...
+		} else {
+			// Simply push the current buffer to screen
+			_sprPhoto->pushImage(0, 0, PHOTO_W, PHOTO_H, _pBufNow);
+		}
+	}
+	\end{lstlisting}
+\end{itemize}
+
+\subsection{Music Widget}
+
+\hspace{0.5cm} The \textbf{Music Widget} is the most time-critical component of the Smart Dashboard. It operates on a Command-Response architecture to ensure that high-bitrate audio streaming remains uninterrupted while the user interacts with the UI.
+
+\begin{itemize}
+	\item \textbf{Asynchronous Command Pipeline}: To prevent the main system logic (Core 1) from stalling when the audio driver (Core 0) is busy, the system uses a \textbf{FreeRTOS Queue} to send asynchronous instructions.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: Instead of calling a function that waits for the DAC to respond, SysCtrl pushes an AudioCommand struct into the \_cmdQueue. The audio driver picks up the command during its next idle cycle, ensuring the UI remains 100\% responsive.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Command Dispatching]
+	// From MAX98357_Driver.cpp: Processing commands in the background task
+	void MAX98357_Driver::run() {
+		AudioCommand cmd;
+		while (true) {
+			if (_audio) _audio->loop(); // Fill DMA buffer continuously
+			
+			// Check for new commands from SysCtrl without blocking
+			if (xQueueReceive(_cmdQueue, &cmd, 0) == pdTRUE) {
+				switch (cmd.type) {
+					case CMD_PLAY_FILE:
+					// Start decoding
+					_audio->connecttoFS(*_fs, cmd.path);
+					_currentState = AUDIO_PLAYING;
+					break;
+					
+					case CMD_TOGGLE:
+					// Pause/Resume stream
+					_audio->pauseResume(); 
+					break;
+				}
+			}
+			vTaskDelay(_currentState == AUDIO_PLAYING ? 1 : 10);
+		}
+	}
+	\end{lstlisting}
+	
+	\newpage
+	
+	\item \textbf{Playlist Navigation \& Shuffle Logic}: The system manages a dynamic playlist stored as a std::vector<String> containing file paths.
+	
+	\begin{itemize}
+		\item \textbf{Linear Navigation}: Uses the modulo operator (\%) to cycle through songs. \textbf{\_currentSongIndex = (\_currentSongIndex + 1) \% size;}
+		
+		\item \textbf{Shuffle Mechanism}: When \_isShuffle is enabled, the system uses a while loop with random() to select a new index that is guaranteed to be different from the current one.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Shuffle \& Next Logic]
+	// From SysCtrl.cpp: Logic for selecting the next track
+	void SysCtrl::playNext() {
+		int size = _musicPlaylist.size();
+		if (_isShuffle && size > 1) {
+			int newIndex = _currentSongIndex;
+			// Rejection sampling: ensure the next song isn't the current one
+			while (newIndex == _currentSongIndex) {
+				newIndex = random(0, size);
+			}
+			_currentSongIndex = newIndex;
+		} else {
+			_currentSongIndex = (_currentSongIndex + 1) % size;
+		}
+		playCurrent();
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Event-Driven "Auto-Next" (EOF Mechanism)}: The transition between songs is handled by a hardware-to-software interrupt flow known as the \textbf{EOF (End of File) Callback}.
+	
+	\begin{itemize}
+		\item \textbf{The Flow}: 
+		
+		\begin{itemize}
+			\item[1.] The Audio library detects the end of the MP3 stream.
+			
+			\item[2.] It triggers a callback function registered in SysCtrl.
+			
+			\item[3.] SysCtrl pushes a EVT\_AUDIO\_EOF event into its own \_eventQueue.
+			
+			\item[4.] The main loop receives the event and calls playNext().
+		\end{itemize}
+	\end{itemize}
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=EOF Synchronization]
+	// From SysCtrl.cpp: Linking the driver callback to the system queue
+	_audio->onFinish([this]() {
+		int evt = EVT_AUDIO_EOF;
+		xQueueSend(_eventQueue, &evt, 0); // Asynchronous signal
+	});
+	
+	// In SysCtrl::run()
+	if (evt == EVT_AUDIO_EOF) {
+		playNext(); // Automatically start the next song
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Volume Management \& Config Persistence}: Volume is a critical shared parameter between the hardware DAC, the UI display, and the persistent storage.
+	
+	\begin{itemize}
+		\item \textbf{Range Limit}: \textbf{Fixed at 0–21} to match the MAX98357's gain stages and prevent digital clipping.
+		
+		\item \textbf{Persistence}: Whenever the volume is adjusted via the encoder, SysCtrl updates the \_audio driver immediately, and the final value is saved into AppConfig so it persists after a reboot.
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Persistent Volume Logic]
+	// From SysCtrl.cpp: Handling volume input
+	case INPUT_ENC_CW:
+	if (isEditing && currentFocus == FOCUS_VOL) {
+		if (_currentVol < 21) {
+			_currentVol++; 
+			// Update Hardware
+			_audio->setVolume(_currentVol); 
+			// Update AppConfig (SD Card)
+			_config.set("vol", _currentVol); 
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{UI Data Binding}: The ScreenHome class does not manage audio; it only visualizes the state provided by SysCtrl. It translates raw playback seconds into a formatted M:SS string and displays the scrolling song title.
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=UI Synchronization]
+	// From SysCtrl.cpp: Formatting data for the display
+	String currentTitle = _musicPlaylist[_currentSongIndex].substring(lastSlash + 1);
+	SCR_Home.setMusic(
+	currentTitle,         // String: Filename
+	_audio->isPlaying(),  // Bool: Play/Pause icon
+	_currentVol,          // Int: Volume bar
+	_isShuffle,           // Bool: Shuffle icon state
+	formatTime(_playbackSeconds) // String: e.g., "3:45"
+	);
+	\end{lstlisting}
+\end{itemize}
+
+\subsection{Input \& Navigation}
+
+\hspace{0.5cm} The \textbf{Input \& Navigation} system is the primary bridge between the user and the Smart Dashboard. It uses a sophisticated event-driven pipeline to translate mechanical rotations and clicks into logical navigation across various UI widgets.
+
+\begin{itemize}
+	\item \textbf{Flow of Input Navigation (Example: Turn Rotary Encoder clockwise when at SCR\_HOME)}:
+	
+	\begin{itemize}
+		\item[1.] \textbf{Mechanical Rotation}: Hardware PCNT counts pulses in the background.
+		
+		\item[2.] \textbf{Driver Accumulation}: \textbf{RotaryEncoder\_Driver task (Core 1)} reaches the sensitivity threshold.
+		
+		\item[3.] \textbf{Queue Dispatch}: The driver sends INPUT\_ENC\_CW to the system's \_inputQueue.
+		
+		\item[4.] \textbf{System Arbitration}: SysCtrl picks the event from the QueueSet, identifies the current screen is SCR\_HOME, and calls logicHome().
+		
+		\item[5.] \textbf{UI Update}: SCR\_Home.moveFocus(1) updates the focus index, and the next draw() cycle renders the new highlight on the TFT.
+	\end{itemize}
+	
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=1\textwidth]{image/Data_Flow_Stages.drawio.png}
+		\caption{Input Processing Pipeline}
+	\end{figure}
+	
+	\item \textbf{Context-Aware Navigation (The Focus Engine)}: The \textbf{Focus Engine} is a logical layer within the Screens that determines which element is currently "active".
+	
+	\begin{itemize}
+		\item \textbf{Navigation Logic}: Turning the knob increments or decrements the \_focusItem index.
+		
+		\item \textbf{Context Sensitivity}: The same INPUT\_ENC\_CW event behaves differently depending on the focus. If focused on Volume, it adjusts the audio level; if not, it moves the focus highlight to the next button (Prev -> Play -> Next).
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Logic Branching]
+	// From SysCtrl.cpp: Distinguishing between Navigation and Editing
+	void SysCtrl::logicHome(SystemEventID evt) {
+		bool isEditing = SCR_Home.isEditing();
+		HomeFocusItem currentFocus = SCR_Home.getFocusItem();
+		
+		if (evt == INPUT_ENC_CW) {
+			if (isEditing && currentFocus == FOCUS_VOL) {
+				_currentVol++; // Action: Adjust Volume
+				_audio->setVolume(_currentVol);
+			} else {
+				SCR_Home.moveFocus(1); // Action: Move UI Focus
+			}
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Real-Time UI Feedback (The Highlight Logic)}: Visual feedback is crucial for navigation. When the focus changes, the system must update the display immediately to guide the user.
+	
+	\begin{itemize}
+		\item \textbf{The "Last Focus" Pattern} To avoid redrawing the entire screen, the system remembers \_lastFocusItem. When the focus moves, it clears the old highlight and draws the new one.
+		
+		\item \textbf{Theme Integration} The focus highlights are rendered using drawThemeBitmap, ensuring the selection color matches the user’s preferred colorPrimary.
+	\end{itemize}
+	
+	\newpage
+	
+	\begin{lstlisting}[language=C++, caption=Visual Highlighting]
+	// From Screens.cpp: Rendering focus states
+	void ScreenHome::drawFocus(TFT_eSPI* tft, HomeFocusItem item, bool active, bool editMode) {
+		if (active) {
+			if (editMode) drawThemeBitmap(tft, x, y, w, h, image_Modify_pixels);
+			else          drawThemeBitmap(tft, x, y, w, h, image_Selected_pixels);
+		} else {
+			// Clear previous focus
+			tft->fillRect(x, y, w, h, SysConfig.colorBg); 
+		}
+	}
+	\end{lstlisting}
+	
+	\item \textbf{Input-to-System Pipeline}: The input flow is a perfect example of the \textbf{Producer-Consumer pattern} in FreeRTOS:
+	
+	\begin{itemize}
+		\item \textbf{Producer}: RotaryEncoder\_Driver detects hardware change and sends a mappedID to the \_inputQueue.
+		
+		\item \textbf{Consumer}: SysCtrl identifies the current screen and executes the corresponding logic function (logicHome, logicSettings, etc.).
+	\end{itemize}
+	
+	\begin{lstlisting}[language=C++, caption=Context-Aware Interpretation]
+	// From SysCtrl.cpp
+	void SysCtrl::handleInput(SystemEventID evt) {
+		switch (_currentScreen) {
+			case SCR_HOME:
+			// Interpretation: Home Screen Logic
+			if (evt == INPUT_ENC_CLICK) {
+				HomeFocusItem focus = SCR_Home.getFocusItem();
+				// Action: Control Music
+				if (focus == FOCUS_PLAY) togglePlay(); 
+			}
+			break;
+			//...
+		}
+		// Notify FSM to update the UI visuals
+		requestRender(); 
+	}
+	\end{lstlisting}
+\end{itemize}
+
+\section{Conclusion}
+
+\subsection{Conclusion}
+
+\hspace{0.5cm} The Smart Dashboard project successfully demonstrates the integration of complex multimedia features on the \textbf{ESP32-S3 platform} by leveraging advanced real-time operating system principles. The stability and responsiveness of the system are the direct result of the following \textbf{FreeRTOS} and \textbf{Hardware Management} concepts:
+
+\begin{itemize}
+	\item \textbf{Multitasking with Task Priorities}: By distributing workloads across dual cores pinning time-critical \textbf{Audio streaming to Core 0} and \textbf{UI/System logic to Core 1} the system prevents processing spikes from interrupting high-fidelity playback.
+	
+	\item \textbf{Inter-Task Communication (Queues \& QueueSets)}: The use of xQueueCreateSet and specialized \_inputQueue / \_eventQueue allows the SysCtrl to remain in a power-saving "Blocked" state, waking up instantly only when hardware or system events occur.
+	
+	\item \textbf{Resource Arbitration (Mutexes)}: Critical hardware like the SD Card bus is protected by Mutexes, ensuring that file operations from the Webserver do not collide with the Audio task, thereby preventing data corruption or system crashes.
+	
+	\item \textbf{PSRAM Management}: Implementing a manual \textbf{Memory Pool in PSRAM} bypasses the I/O bottleneck of the SD card. By caching images in RAM, the system achieves smooth alpha-blended transitions without starving the audio driver of bandwidth.
+\end{itemize}
+
+\hspace{0.5cm} \textbf{Effectiveness of RTOS on Low-Cost Microcontrollers}: This implementation confirms that an RTOS is not merely a luxury but a necessity for multimedia applications on low-cost microcontrollers. Through efficient scheduling and memory orchestration, the ESP32-S3 can simultaneously handle an Asynchronous Webserver, MP3 Decoding, Sensor Polling, and High-resolution Graphical Fading—tasks that would be impossible to synchronize using a traditional single-loop (Arduino-style) architecture.
+
+\newpage
+
+\subsection{Future Development}
+
+\hspace{0.5cm} The current architecture of the Smart Dashboard provides a robust foundation for expansion. Future iterations will focus on enhancing remote management, expanding data visualization capabilities, and introducing intelligent interaction models.
+
+\begin{itemize}
+	\item[1.] \textbf{OTA (Over-The-Air) Updates}: Currently, firmware updates require a physical connection via USB. Future development will implement a wireless update system.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: Leveraging the \textbf{ESP32 Partition Table} to support "A/B" updates. The AppWiFi module will download new binary files to the SD card or a secondary flash partition.
+		
+		\item \textbf{Benefit}: Expanding the "Dashboard" concept, the device will be able to act as a secondary display for a personal computer. system achieves smooth alpha-blended transitions without starving the audio driver of bandwidth.
+	\end{itemize}
+	
+	\item[2.] \textbf{PC Sync \& System Monitoring}: Expanding the "Dashboard" concept, the device will be able to act as a secondary display for a personal computer.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: Establishing a \textbf{WebSocket} or \textbf{UDP Socket} connection between the ESP32 and a background service on a PC.
+		
+		\item \textbf{Functionality}: The SysCtrl will process incoming data packets to display real-time PC metrics (CPU usage, GPU temperature, RAM availability) on a dedicated UI screen.
+	\end{itemize}
+	
+	\item[3.] \textbf{TinyML Integration (Intelligent Control)}: To move beyond mechanical inputs, the project aims to integrate \textbf{Machine Learning} at the edge.
+	
+	\begin{itemize}
+		\item \textbf{Mechanism}: Utilizing the \textbf{ESP32-S3's AI Acceleration} instructions to process data from the AHT20 sensor or an added microphone/camera.
+		
+		\item \textbf{Functionality}: 
+		
+		\begin{itemize}
+			\item \textbf{Gesture Recognition}: Navigating screens using hand waves detected by an infrared or camera sensor.
+			
+			\item \textbf{Voice Commands}: Using a small-footprint keyword spotting model (e.g., "Hey Dashboard, next song") to trigger events in the \_eventQueue.
+		\end{itemize}
+	\end{itemize}
+	
+	\item \textbf{Dynamic Widget Ecosystem}: The modularity of the Screens class allows for the addition of more widgets.
+	
+	\begin{itemize}
+		\item \textbf{Planned Widgets}: Stocks/Crypto tickers, a Pomodoro timer, and a localized weather forecast powered by an OpenWeatherMap API integration within AppWiFi.
+		
+		\item \textbf{IoT Control Widget (Smart Home Hub)}: Acting as a centralized controller, this widget will use MQTT or Matter protocols to communicate with other smart devices in the home.
+		
+		\item \textbf{Animation \& Video Widget}: While the current system uses \textbf{Alpha-Blending} for photo transitions, the Video Widget will utilize the ESP32-S3's ability to decode \textbf{MJPEG} or \textbf{LVGL-based} animations.
+	\end{itemize}
+\end{itemize}
+
+\subsection{Project Resources and References}
+
+\begin{itemize}
+	\item \textbf{Project Repository}: \href{https://github.com/hygameo/ESP32_SmartDashboard/}{[GitHub Link - Smart Dashboard Project]}
+	
+	\item \textbf{Project Demos}: \href{https://drive.google.com/drive/folders/1kBaIEGT_cBfIWtgf-LE3CdtkY0faZTEv?usp=drive_link}{[Drive Link - Smart Dashboard Project Demos]}
+	
+	\item \textbf{Core References}:
+	
+	\begin{itemize}
+		\item[1.] \textbf{Espressif Systems}: ESP32-S3 Technical Reference Manual (Hardware PCNT, PSRAM, and Dual-Core Optimization).
+		
+		\item[2.] \textbf{FreeRTOS}: "Mastering the FreeRTOS Real Time Kernel" (QueueSets, Task Notifications, and Mutex Management).
+		
+		\item[3.] \textbf{TFT\_eSPI \& TJpg\_Decoder}: Documentation for high-speed SPI rendering and JPEG DMA decoding.
+		
+		\item[4.] \textbf{ESPAsyncWebServer}: Wiki for implementing non-blocking REST APIs and streaming file uploads.
+	\end{itemize}
+\end{itemize}
+
+\end{document}

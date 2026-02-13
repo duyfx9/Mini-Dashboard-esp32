@@ -1,0 +1,76 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36" version="29.3.6">
+  <diagram name="Page-1" id="8xz6wse09ci27mDGlg0v">
+    <mxGraphModel dx="1181" dy="653" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="os8PLqE8fHL_djhncOhc-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#99FFCC;" value="" vertex="1">
+          <mxGeometry height="80" width="590" x="120" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#99FF99;" value="" vertex="1">
+          <mxGeometry height="80" width="590" x="120" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#CCFF99;" value="" vertex="1">
+          <mxGeometry height="80" width="590" x="120" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFF99;" value="" vertex="1">
+          <mxGeometry height="80" width="590" x="120" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#99FFCC;" value="Application&lt;br&gt;Layer" vertex="1">
+          <mxGeometry height="80" width="80" x="120" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#99FF99;" value="Middleware&lt;br&gt;Layer" vertex="1">
+          <mxGeometry height="80" width="80" x="120" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#CCFF99;" value="Driver&lt;br&gt;Layer" vertex="1">
+          <mxGeometry height="80" width="80" x="120" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-11" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFF99;" value="Hardware&lt;br&gt;Layer" vertex="1">
+          <mxGeometry height="80" width="80" x="120" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-12" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="TFT LCD 3.2&quot;" vertex="1">
+          <mxGeometry height="58.75" width="90" x="210" y="290.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-13" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="3W&lt;br&gt;Speaker" vertex="1">
+          <mxGeometry height="60" width="90" x="510" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-14" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SD Card" vertex="1">
+          <mxGeometry height="60" width="90" x="610" y="290.01" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-15" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AHT20" vertex="1">
+          <mxGeometry height="59.37" width="90" x="310" y="290.32" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Rotary&lt;br&gt;Encoder" vertex="1">
+          <mxGeometry height="60" width="90" x="410" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="TFT&lt;div&gt;Driver&lt;/div&gt;" vertex="1">
+          <mxGeometry height="58.75" width="90" x="210" y="210.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-18" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AHT20&lt;div&gt;Driver&lt;/div&gt;" vertex="1">
+          <mxGeometry height="58.75" width="90" x="310" y="210.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-19" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="RotaryEncoder&lt;div&gt;Driver&lt;/div&gt;" vertex="1">
+          <mxGeometry height="58.75" width="90" x="410" y="210.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-20" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="MAX98357&lt;div&gt;Driver&lt;/div&gt;" vertex="1">
+          <mxGeometry height="58.75" width="90" x="510" y="210.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-21" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SD_MMC&lt;br&gt;Driver" vertex="1">
+          <mxGeometry height="58.75" width="90" x="610" y="210.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-23" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AppConfig" vertex="1">
+          <mxGeometry height="58.75" width="90" x="310" y="130.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AppWiFi" vertex="1">
+          <mxGeometry height="58.75" width="90" x="510" y="130.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-25" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Screens" vertex="1">
+          <mxGeometry height="58.75" width="90" x="410" y="130.63" as="geometry" />
+        </mxCell>
+        <mxCell id="os8PLqE8fHL_djhncOhc-26" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="SysCtrl" vertex="1">
+          <mxGeometry height="58.75" width="90" x="410" y="50.629999999999995" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
